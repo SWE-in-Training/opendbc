@@ -59,8 +59,8 @@ class DashSteerWarning:
 
 
 class CarController(CarControllerBase, IntelligentCruiseButtonManagementInterface, MadsCarController):
-  def __init__(self, dbc_names, CP, CP_SP):
-    CarControllerBase.__init__(self, dbc_names, CP, CP_SP)
+  def __init__(self, dbc_names, CP, CP_SP, CP_IC):
+    CarControllerBase.__init__(self, dbc_names, CP, CP_SP, CP_IC)
     IntelligentCruiseButtonManagementInterface.__init__(self, CP, CP_SP)
     MadsCarController.__init__(self)
     self.params = CarControllerParams(CP)
@@ -81,7 +81,7 @@ class CarController(CarControllerBase, IntelligentCruiseButtonManagementInterfac
     self.dash_steer_warning = DashSteerWarning()
     self.dash_warning_on_bus = False
 
-  def update(self, CC, CC_SP, CS, now_nanos):
+  def update(self, CC, CC_SP, CC_IC, CS, now_nanos):
     CS.update_mads_feedback(CC, CC_SP)
     can_sends = []
 

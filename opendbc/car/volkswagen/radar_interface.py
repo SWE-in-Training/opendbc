@@ -1,9 +1,20 @@
+import math
+
 from opendbc.can import CANParser
 from opendbc.car import Bus, structs
 from opendbc.car.interfaces import RadarInterfaceBase
-from opendbc.car.volkswagen.values import DBC, VolkswagenFlags, CanBus
+from opendbc.car.common.conversions import Conversions as CV
+from opendbc.car.volkswagen.values import DBC, VolkswagenFlags
 
+# radar object drel is not end of radar facing side but probably the longitudinal center of object
+# dbc drel offset of -3.6m is measured for a point mass type object (person)
+# drel uncertainty statically subtracts something in beetwen the first half to end of a typical car length 
+DREL_FRONT_EDGE_MARGIN = 1.5 # in m
+
+RADAR_ADDR = 0x24F
 NO_OBJECT_ID = 0
+DISTANCE_STATUS_VALID = 0
+RADAR_UNAVAILABLE_THRESH = 5
 LANE_TYPES = ("Same_Lane", "Left_Lane", "Right_Lane")
 SIGNAL_SETS = tuple(
   (
@@ -18,57 +29,113 @@ SIGNAL_SETS = tuple(
 )
 
 
+def get_radar_can_parser(CP):
+  if not (CP.flags & (VolkswagenFlags.MEB | VolkswagenFlags.MQB_EVO)):
+    return None
+
+  if CP.flags & VolkswagenFlags.DISABLE_RADAR:
+    return None
+
+  if CP.flags & VolkswagenFlags.MQB_EVO_GEN2: # generation specific
+    return None
+
+  messages = [("Strukturen_01", 25)]
+  return CANParser(DBC[CP.carFingerprint][Bus.radar], messages, 2)
+
+
 class RadarInterface(RadarInterfaceBase):
   def __init__(self, CP, CP_SP):
     super().__init__(CP, CP_SP)
 
-    # With the MEB gateway harness, we do not have access to the raw points from the radar.
-    # However, the camera publishes decent, albeit filtered, tracks. Two for each lane; left, center, and right.
-    if CP.flags & VolkswagenFlags.MEB and not self.CP.radarUnavailable:
-      self.rcp = CANParser(DBC[CP.carFingerprint][Bus.radar], [("MEB_Distance_01", 25)], CanBus(CP).cam)
-      self.trigger_msg = self.rcp.dbc.name_to_msg["MEB_Distance_01"].address
+    self.updated_messages: set[int] = set()
+    self.trigger_msg: int = RADAR_ADDR
+    self._track_id_counter: int = 0
+    self.radar_unavailable_cnt: int = 0
+
+    self.radar_off_can: bool = CP.radarUnavailable
+    self.rcp: CANParser | None = get_radar_can_parser(CP)
+
+    self._pts = self.pts
+
+  def update(self, can_strings):
+    """Entrypoint called by the vehicle loop every CAN tick."""
+    if self.radar_off_can or self.rcp is None:
+      # no usable radar: empty radar data at 20Hz keeps radard running. Not super().update, which
+      # would run the parser this class built even with the radar off the bus
+      self.frame += 1
+      return structs.RadarData() if self.frame % 5 == 0 else None
+
+    vls = self.rcp.update(can_strings)
+    self.updated_messages.update(vls)
+
+    if self.trigger_msg not in self.updated_messages:
+      return None
+
+    radar_data = self._process_radar_frame()
+    self.updated_messages.clear()
+    return radar_data
 
   def _update(self, rcp, updated_messages):
+    # RadarInterfaceBase's per-frame hook, this class parses with its own parser in _process_radar_frame
+    return self._process_radar_frame()
+
+  def _process_radar_frame(self):
     ret = structs.RadarData()
 
-    if not rcp.can_valid:
+    if self.rcp is None:
+      return ret
+
+    if not self.rcp.can_valid:
       ret.errors.canError = True
       return ret
 
-    msg = rcp.vl["MEB_Distance_01"]
+    msg = self.rcp.vl["Strukturen_01"]
+    get = msg.__getitem__
 
-    # Can be 3 when radar sensor is obstructed
-    if msg["Distance_Status"] != 0:
+    # Radar reports its overall validity via Distance_Status (0 = Valid, 3 = Invalid).
+    # Treat consecutive invalid reports as a temporary radar unavailability, similar to Ford MRR.
+    if get("Distance_Status") != DISTANCE_STATUS_VALID:
+      self.radar_unavailable_cnt += 1
+    else:
+      self.radar_unavailable_cnt = 0
+
+    if self.radar_unavailable_cnt >= RADAR_UNAVAILABLE_THRESH:
+      self._pts.clear()
       ret.errors.radarUnavailableTemporary = True
+      return ret
 
-    seen_ids = set()
+    active_objects: dict[int, tuple[float, float, float]] = {}
     for obj_id_sig, long_sig, lat_sig, vel_sig in SIGNAL_SETS:
-      obj_id = int(msg[obj_id_sig])
+      obj_id = get(obj_id_sig)
       if obj_id == NO_OBJECT_ID:
         continue
 
-      # We shouldn't see duplicate track ids
-      if obj_id in seen_ids:
-        ret.errors.radarFault = True
+      if obj_id in active_objects:
+        ret.errors.canError = True
         return ret
 
-      seen_ids.add(obj_id)
+      active_objects[obj_id] = (
+        get(long_sig),  # dRel
+        get(lat_sig),   # yRel
+        get(vel_sig),   # vRel
+      )
 
-      if obj_id not in self.pts:
+    for obj_id, (d_rel, y_rel, v_rel) in active_objects.items():
+      if obj_id not in self._pts:
         pt = structs.RadarData.RadarPoint()
-        pt.trackId = self.track_id
-        self.track_id += 1
-        self.pts[obj_id] = pt
+        pt.trackId = self._track_id_counter
+        self._track_id_counter += 1
+        self._pts[obj_id] = pt
       else:
-        pt = self.pts[obj_id]
+        pt = self._pts[obj_id]
 
-      pt.dRel = msg[long_sig]
-      pt.yRel = msg[lat_sig]
-      pt.vRel = msg[vel_sig]
+      pt.dRel = d_rel - DREL_FRONT_EDGE_MARGIN
+      pt.yRel = y_rel
+      pt.vRel = v_rel
 
-    inactive_ids = self.pts.keys() - seen_ids
+    inactive_ids = self._pts.keys() - active_objects.keys()
     for obj_id in inactive_ids:
-      self.pts.pop(obj_id, None)
+      self._pts.pop(obj_id, None)
 
-    ret.points = list(self.pts.values())
+    ret.points = list(self._pts.values())
     return ret

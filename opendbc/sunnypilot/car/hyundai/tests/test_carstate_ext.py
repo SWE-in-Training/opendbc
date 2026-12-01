@@ -6,7 +6,7 @@ See the LICENSE.md file in the root directory for more details.
 """
 import unittest
 
-from opendbc.car import Bus, gen_empty_fingerprint
+from opendbc.car import Bus, gen_empty_fingerprint, structs
 from opendbc.car.hyundai.hyundaicanfd import CanBus
 from opendbc.car.hyundai.interface import CarInterface
 from opendbc.car.hyundai.values import CAR, HyundaiFlags
@@ -26,7 +26,7 @@ class TestCcncCarState(unittest.TestCase):
     CP_SP = CarInterface.get_params_sp(CP, CAR.KIA_EV6, fingerprint, [], False, False, False)
     assert CP_SP.flags & HyundaiFlagsSP.CCNC and not CP.flags & HyundaiFlags.CANFD_LKA_STEER_MSG
     assert bool(CP.flags & HyundaiFlags.CANFD_ALT_BUTTONS) == alt_buttons
-    return CarInterface(CP, CP_SP)
+    return CarInterface(CP, CP_SP, structs.CarParamsIC())
 
   def test_lfa_steering_no_cruise_buttons_on_alt_buttons(self):
     # an unsent message in the parser keeps canValid false

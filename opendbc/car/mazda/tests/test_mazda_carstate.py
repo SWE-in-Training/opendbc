@@ -63,7 +63,7 @@ def feed_laneinfo(CI, payload, secs):
 
 def feed(CI, i, *msgs):
   """One CarInterface.update with the packer tuples (or (addr, dat, bus) triples) given."""
-  return CI.update([(t_ns(i), [(m[0], m[1], m[2]) for m in msgs])])
+  return CI.update([(t_ns(i), [(m[0], m[1], m[2]) for m in msgs])])[:2]  # CarState, CarStateSP
 
 
 @pytest.mark.parametrize("alpha_long", [False, True])
@@ -151,7 +151,7 @@ class TestStockFcw:
 
   def test_no_fcw_before_first_camera_frame(self):
     # the parser reads STATUS as 0 before the first frame, which is != 0x7f
-    ret, _ = car_interface().update([(0, [])])
+    ret, _, _ = car_interface().update([(0, [])])
     assert ret.stockFcw is False
 
   def test_ped_warning_bit_sets_fcw(self):

@@ -163,6 +163,29 @@
     ],
     "package": "Adaptive Cruise Control (ACC) & Lane Assist"
   },
+  "Audi Q4 2021-23": {
+    "platform": "AUDI_Q4_MK1",
+    "make": "Audi",
+    "brand": "volkswagen",
+    "model": "Q4",
+    "year": [
+      "2021",
+      "2022",
+      "2023"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
+  },
+  "Audi Q4 2024-25": {
+    "platform": "AUDI_Q4_MK2",
+    "make": "Audi",
+    "brand": "volkswagen",
+    "model": "Q4",
+    "year": [
+      "2024",
+      "2025"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
+  },
   "Audi Q5 2013-17": {
     "platform": "AUDI_Q5_MK1",
     "make": "Audi",
@@ -184,6 +207,16 @@
     "model": "RS3",
     "year": [
       "2018"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
+  },
+  "Audi RS3 2026": {
+    "platform": "AUDI_A3_MK4",
+    "make": "Audi",
+    "brand": "volkswagen",
+    "model": "RS3",
+    "year": [
+      "2026"
     ],
     "package": "Adaptive Cruise Control (ACC) & Lane Assist"
   },
@@ -629,6 +662,17 @@
       "2024"
     ],
     "package": "Co-Pilot360 Assist+"
+  },
+  "Ford Explorer EV Limited 2024-25": {
+    "platform": "FORD_EXPLORER_EV_MK1",
+    "make": "Ford",
+    "brand": "volkswagen",
+    "model": "Explorer EV Limited",
+    "year": [
+      "2024",
+      "2025"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
   },
   "Ford Explorer Hybrid 2020-24": {
     "platform": "FORD_EXPLORER_MK6",
@@ -3276,6 +3320,21 @@
     ],
     "package": "Adaptive Cruise Control (ACC) & Lane Assist"
   },
+  "SEAT Leon 2020-25": {
+    "platform": "SEAT_LEON_MK4",
+    "make": "SEAT",
+    "brand": "volkswagen",
+    "model": "Leon",
+    "year": [
+      "2020",
+      "2021",
+      "2022",
+      "2023",
+      "2024",
+      "2025"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
+  },
   "Subaru Ascent 2019-21": {
     "platform": "SUBARU_ASCENT",
     "make": "Subaru",
@@ -3441,6 +3500,29 @@
     ],
     "package": "EyeSight Driver Assistance"
   },
+  "Škoda Enyaq 2021-23": {
+    "platform": "SKODA_ENYAQ_MK1",
+    "make": "Škoda",
+    "brand": "volkswagen",
+    "model": "Enyaq",
+    "year": [
+      "2021",
+      "2022",
+      "2023"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
+  },
+  "Škoda Enyaq 2024-25": {
+    "platform": "SKODA_ENYAQ_MK2",
+    "make": "Škoda",
+    "brand": "volkswagen",
+    "model": "Enyaq",
+    "year": [
+      "2024",
+      "2025"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
+  },
   "Škoda Fabia 2022-23": {
     "platform": "SKODA_FABIA_MK4",
     "make": "Škoda",
@@ -3505,6 +3587,20 @@
       "2017",
       "2018",
       "2019"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
+  },
+  "Škoda Octavia 2020-24": {
+    "platform": "SKODA_OCTAVIA_MK4",
+    "make": "Škoda",
+    "brand": "volkswagen",
+    "model": "Octavia",
+    "year": [
+      "2020",
+      "2021",
+      "2022",
+      "2023",
+      "2024"
     ],
     "package": "Adaptive Cruise Control (ACC) & Lane Assist"
   },
@@ -4290,6 +4386,21 @@
     ],
     "package": "Adaptive Cruise Control (ACC) & Lane Assist"
   },
+  "Volkswagen Caddy Maxi 2021-26": {
+    "platform": "VOLKSWAGEN_CADDY_MK5",
+    "make": "Volkswagen",
+    "brand": "volkswagen",
+    "model": "Caddy Maxi",
+    "year": [
+      "2021",
+      "2022",
+      "2023",
+      "2024",
+      "2025",
+      "2026"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
+  },
   "Volkswagen California 2021-23": {
     "platform": "VOLKSWAGEN_TRANSPORTER_T61",
     "make": "Volkswagen",
@@ -4387,6 +4498,21 @@
       "2018",
       "2019",
       "2020"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
+  },
+  "Volkswagen Golf 2020-25": {
+    "platform": "VOLKSWAGEN_GOLF_MK8",
+    "make": "Volkswagen",
+    "brand": "volkswagen",
+    "model": "Golf",
+    "year": [
+      "2020",
+      "2021",
+      "2022",
+      "2023",
+      "2024",
+      "2025"
     ],
     "package": "Adaptive Cruise Control (ACC) & Lane Assist"
   },
@@ -4494,6 +4620,30 @@
     ],
     "package": "Adaptive Cruise Control (ACC) & Lane Assist"
   },
+  "Volkswagen ID.3 2020-23": {
+    "platform": "VOLKSWAGEN_ID3_MK1",
+    "make": "Volkswagen",
+    "brand": "volkswagen",
+    "model": "ID.3",
+    "year": [
+      "2020",
+      "2021",
+      "2022",
+      "2023"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
+  },
+  "Volkswagen ID.3 2024-25": {
+    "platform": "VOLKSWAGEN_ID3_MK2",
+    "make": "Volkswagen",
+    "brand": "volkswagen",
+    "model": "ID.3",
+    "year": [
+      "2024",
+      "2025"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
+  },
   "Volkswagen ID.4 2021-23": {
     "platform": "VOLKSWAGEN_ID4_MK1",
     "make": "Volkswagen",
@@ -4514,6 +4664,17 @@
     "year": [
       "2024",
       "2025"
+    ],
+    "package": "Adaptive Cruise Control (ACC) & Lane Assist"
+  },
+  "Volkswagen ID.5 2022-23": {
+    "platform": "VOLKSWAGEN_ID4_MK1",
+    "make": "Volkswagen",
+    "brand": "volkswagen",
+    "model": "ID.5",
+    "year": [
+      "2022",
+      "2023"
     ],
     "package": "Adaptive Cruise Control (ACC) & Lane Assist"
   },

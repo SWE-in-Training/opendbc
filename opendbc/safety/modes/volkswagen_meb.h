@@ -4,15 +4,21 @@
 #include "opendbc/safety/declarations.h"
 #include "opendbc/safety/modes/volkswagen_common.h"
 
+#define MSG_AWV_03           0xDBU    // RX from radar on bus 2 for stock AEB, TX by OP as radar AEB replacement
 #define MSG_ESC_51           0xFCU    // RX, for wheel speeds
 #define MSG_ACC_18           0x14DU   // TX by OP, ACC control instructions to the drivetrain coordinator
 #define MSG_ESP_21           0xFDU    // RX, redundant vehicle speed source
+#define MSG_EA_01            0x1A4U   // TX, for Emergency Assist mitigation
+#define MSG_EA_02            0x1F0U   // TX, for Emergency Assist mitigation
+#define MSG_MEB_DISTANCE_01  0x24FU   // TX by OP, radar objects replacement
 #define MSG_HCA_03           0x303U
 #define MSG_ACC_19           0x300U   // TX by OP, ACC HUD data to the instrument cluster
 #define MSG_QFK_01           0x13DU
 #define MSG_Motor_51         0x10BU   // RX for TSK state and accel pedal
 #define MSG_KLR_01           0x25DU   // TX, for capacitive steering wheel
 #define MSG_TA_01            0x26BU   // TX by OP, Travel Assist status
+#define MSG_DIAGNOSTIC       0x700U   // TX, tester present to keep the radar disabled
+#define MSG_MEB_AWV_01       0x16A954ADU  // TX by OP, radar AEB HUD replacement
 
 // ACC_18.ACC_Anforderung_HMS, the states openpilot is allowed to request
 #define VOLKSWAGEN_MEB_HMS_KEINE_ANFORDERUNG   0U
@@ -30,6 +36,29 @@
   {.msg = {{MSG_GRA_ACC_01, 0, 8, 33U, .max_counter = 15U, .ignore_quality_flag = true}, { 0 }, { 0 }}}, \
   {.msg = {{MSG_QFK_01, 0, 32, 50U, .max_counter = 15U, .ignore_quality_flag = true}, { 0 }, { 0 }}}, \
   {.msg = {{MSG_ESP_21, 0, 8, 50U, .max_counter = 15U, .ignore_quality_flag = true}, { 0 }, { 0 }}},
+
+#define VOLKSWAGEN_MEB_GEN1_RX_CHECKS \
+  {.msg = {{MSG_Motor_51, 0, 32, 50U, .max_counter = 15U, .ignore_quality_flag = true}, { 0 }, { 0 }}}, \
+  {.msg = {{MSG_ESC_51, 0, 48, 50U, .max_counter = 15U, .ignore_quality_flag = true}, { 0 }, { 0 }}},
+
+#define VOLKSWAGEN_MEB_GEN2_RX_CHECKS \
+  {.msg = {{MSG_Motor_51, 0, 48, 50U, .max_counter = 15U, .ignore_quality_flag = true}, { 0 }, { 0 }}}, \
+  {.msg = {{MSG_ESC_51, 0, 64, 50U, .max_counter = 15U, .ignore_quality_flag = true}, { 0 }, { 0 }}},
+
+// the stock radar's AEB message, watched while openpilot longitudinal runs alongside the radar
+#define VOLKSWAGEN_MEB_RADAR_RX_CHECKS \
+  {.msg = {{MSG_AWV_03, 2, 48, 1U, .max_counter = 15U, .ignore_frequency_check = true, .ignore_quality_flag = true}, { 0 }, { 0 }}},
+
+#define VOLKSWAGEN_MEB_LONG_TX_MSG_LIST \
+  {MSG_HCA_03, 0, 24, .check_relay = true}, \
+  {MSG_LDW_02, 0, 8, .check_relay = true}, \
+  {MSG_EA_01, 0, 8, .check_relay = false}, \
+  {MSG_EA_02, 0, 8, .check_relay = true}, \
+  {MSG_KLR_01, 0, 8, .check_relay = false}, \
+  {MSG_KLR_01, 2, 8, .check_relay = true}, \
+  {MSG_ACC_19, 0, 48, .check_relay = true}, \
+  {MSG_ACC_18, 0, 32, .check_relay = true}, \
+  {MSG_TA_01, 0, 8, .check_relay = true},
 
 static uint32_t volkswagen_meb_compute_crc(const CANPacket_t *msg) {
   uint8_t salt = 0;
@@ -55,6 +84,15 @@ static uint32_t volkswagen_meb_compute_crc(const CANPacket_t *msg) {
   if (msg->addr == MSG_Motor_51) {
     salt = (uint8_t[]){0x77, 0x5C, 0xA0, 0x89, 0x4B, 0x7C, 0xBB, 0xD6, 0x1F, 0x6C, 0x4F, 0xF6, 0x20, 0x2B, 0x43, 0xDD}[counter];
   }
+  if (msg->addr == MSG_KLR_01) {
+    salt = (uint8_t[]){0xDA, 0x6B, 0x0E, 0xB2, 0x78, 0xBD, 0x5A, 0x81, 0x7B, 0xD6, 0x41, 0x39, 0x76, 0xB6, 0xD7, 0x35}[counter];
+  }
+  if (msg->addr == MSG_EA_02) {
+    salt = (uint8_t[]){0x2F, 0x3C, 0x22, 0x60, 0x18, 0xEB, 0x63, 0x76, 0xC5, 0x91, 0x0F, 0x27, 0x34, 0x04, 0x7F, 0x02}[counter];
+  }
+  if (msg->addr == MSG_AWV_03) {
+    salt = (uint8_t[]){0x09, 0xFA, 0xCA, 0x8E, 0x62, 0xD5, 0xD1, 0xF0, 0x31, 0xA0, 0xAF, 0xDA, 0x4D, 0x1A, 0x0A, 0x97}[counter];
+  }
   return volkswagen_compute_crc(msg, GET_LEN(msg), salt);
 }
 
@@ -73,6 +111,9 @@ static uint32_t volkswagen_meb_alt_crc_compute(const CANPacket_t *msg) {
     if (msg->addr == MSG_Motor_51) {
       alt_crc = volkswagen_compute_crc(msg, 44U, (uint8_t[]){0x2C, 0xB1, 0x1A, 0x75, 0xBB, 0x65, 0x79, 0x47, 0x81, 0x2B, 0xCC, 0x96, 0x17, 0xDB, 0xC0, 0x94}[counter]);
     }
+    if (msg->addr == MSG_AWV_03) {
+      alt_crc = volkswagen_compute_crc(msg, 42U, (uint8_t[]){0x09, 0xFA, 0xCA, 0x8E, 0x62, 0xD5, 0xD1, 0xF0, 0x31, 0xA0, 0xAF, 0xDA, 0x4D, 0x1A, 0x0A, 0x97}[counter]);
+    }
     if (alt_crc == msg->data[0]) {
       crc = alt_crc;
     }
@@ -81,37 +122,85 @@ static uint32_t volkswagen_meb_alt_crc_compute(const CANPacket_t *msg) {
 }
 
 static safety_config volkswagen_meb_init(uint16_t param) {
-  static const CanMsg VOLKSWAGEN_MEB_TX_MSGS[] = {
+  // Transmit of GRA_ACC_01 is allowed on bus 0 and 2 to keep compatibility with gateway and camera integration
+  static const CanMsg VOLKSWAGEN_MEB_STOCK_TX_MSGS[] = {
     {MSG_HCA_03, 0, 24, .check_relay = true},
     {MSG_LDW_02, 0, 8, .check_relay = true},
+    {MSG_GRA_ACC_01, 0, 8, .check_relay = false},
+    {MSG_GRA_ACC_01, 2, 8, .check_relay = false},
+    {MSG_EA_01, 0, 8, .check_relay = false},
+    {MSG_EA_02, 0, 8, .check_relay = true},
     {MSG_KLR_01, 0, 8, .check_relay = false},
     {MSG_KLR_01, 2, 8, .check_relay = true},
-    {MSG_ACC_19, 0, 48, .check_relay = true},
-    {MSG_ACC_18, 0, 32, .check_relay = true},
-    {MSG_TA_01, 0, 8, .check_relay = true},
+  };
+
+  static const CanMsg VOLKSWAGEN_MEB_LONG_TX_MSGS[] = {
+    VOLKSWAGEN_MEB_LONG_TX_MSG_LIST
+  };
+
+  // with the radar disabled, openpilot replaces its AEB and object messages
+  static const CanMsg VOLKSWAGEN_MEB_LONG_NO_RADAR_TX_MSGS[] = {
+    VOLKSWAGEN_MEB_LONG_TX_MSG_LIST
+    {MSG_AWV_03, 0, 48, .check_relay = true},
+    {MSG_MEB_AWV_01, 0, 8, .check_relay = true},
+    {MSG_MEB_DISTANCE_01, 0, 64, .check_relay = true},
+    {MSG_DIAGNOSTIC, 0, 8, .check_relay = false},
   };
 
   volkswagen_common_init();
   const uint16_t FLAG_VOLKSWAGEN_MEB_ALT_CRC = 2;
   safety_setup.volkswagen_meb_alt_crc = GET_FLAG(param, FLAG_VOLKSWAGEN_MEB_ALT_CRC);
+  safety_setup.volkswagen_disable_radar = false;
+
+#ifdef ALLOW_DEBUG
+  safety_setup.volkswagen_longitudinal = GET_FLAG(param, FLAG_VOLKSWAGEN_LONG_CONTROL);
+  safety_setup.volkswagen_disable_radar = GET_FLAG(param, FLAG_VOLKSWAGEN_DISABLE_RADAR);
+#endif
+
+  // the stock radar's AEB is only watched with openpilot longitudinal and the radar left on
+  const bool watch_radar = safety_setup.volkswagen_longitudinal && !safety_setup.volkswagen_disable_radar;
 
   safety_config ret;
   if (safety_setup.volkswagen_meb_alt_crc) {
-    static const RxCheck volkswagen_meb_gen2_rx_checks[] = {
-      VOLKSWAGEN_MEB_COMMON_RX_CHECKS
-      {.msg = {{MSG_Motor_51, 0, 48, 50U, .max_counter = 15U, .ignore_quality_flag = true}, { 0 }, { 0 }}},
-      {.msg = {{MSG_ESC_51, 0, 64, 50U, .max_counter = 15U, .ignore_quality_flag = true}, { 0 }, { 0 }}},
-    };
-
-    ret = BUILD_SAFETY_CFG(volkswagen_meb_gen2_rx_checks, VOLKSWAGEN_MEB_TX_MSGS);
+    if (watch_radar) {
+      static const RxCheck volkswagen_meb_gen2_radar_rx_checks[] = {
+        VOLKSWAGEN_MEB_COMMON_RX_CHECKS
+        VOLKSWAGEN_MEB_GEN2_RX_CHECKS
+        VOLKSWAGEN_MEB_RADAR_RX_CHECKS
+      };
+      SET_RX_CHECKS(volkswagen_meb_gen2_radar_rx_checks, ret);
+    } else {
+      static const RxCheck volkswagen_meb_gen2_rx_checks[] = {
+        VOLKSWAGEN_MEB_COMMON_RX_CHECKS
+        VOLKSWAGEN_MEB_GEN2_RX_CHECKS
+      };
+      SET_RX_CHECKS(volkswagen_meb_gen2_rx_checks, ret);
+    }
   } else {
-    static const RxCheck volkswagen_meb_rx_checks[] = {
-      VOLKSWAGEN_MEB_COMMON_RX_CHECKS
-      {.msg = {{MSG_Motor_51, 0, 32, 50U, .max_counter = 15U, .ignore_quality_flag = true}, { 0 }, { 0 }}},
-      {.msg = {{MSG_ESC_51, 0, 48, 50U, .max_counter = 15U, .ignore_quality_flag = true}, { 0 }, { 0 }}},
-    };
+    if (watch_radar) {
+      static const RxCheck volkswagen_meb_radar_rx_checks[] = {
+        VOLKSWAGEN_MEB_COMMON_RX_CHECKS
+        VOLKSWAGEN_MEB_GEN1_RX_CHECKS
+        VOLKSWAGEN_MEB_RADAR_RX_CHECKS
+      };
+      SET_RX_CHECKS(volkswagen_meb_radar_rx_checks, ret);
+    } else {
+      static const RxCheck volkswagen_meb_rx_checks[] = {
+        VOLKSWAGEN_MEB_COMMON_RX_CHECKS
+        VOLKSWAGEN_MEB_GEN1_RX_CHECKS
+      };
+      SET_RX_CHECKS(volkswagen_meb_rx_checks, ret);
+    }
+  }
 
-    ret = BUILD_SAFETY_CFG(volkswagen_meb_rx_checks, VOLKSWAGEN_MEB_TX_MSGS);
+  if (safety_setup.volkswagen_longitudinal) {
+    if (safety_setup.volkswagen_disable_radar) {
+      SET_TX_MSGS(VOLKSWAGEN_MEB_LONG_NO_RADAR_TX_MSGS, ret);
+    } else {
+      SET_TX_MSGS(VOLKSWAGEN_MEB_LONG_TX_MSGS, ret);
+    }
+  } else {
+    SET_TX_MSGS(VOLKSWAGEN_MEB_STOCK_TX_MSGS, ret);
   }
   return ret;
 }
@@ -145,17 +234,22 @@ static void volkswagen_meb_rx_hook(const CANPacket_t *msg) {
   }
 
   if (msg_matches(msg, MSG_Motor_51, 0U)) {
+    // When using stock ACC, enter controls on rising edge of stock ACC engage, exit on disengage
+    // Signal: Motor_51.TSK_Status
     uint8_t tsk_status = msg->data[11] & 0x07U;
-    volkswagen_tsk_status_check((int)tsk_status, false);  // MEB is openpilot longitudinal only
+    volkswagen_tsk_status_check((int)tsk_status, !safety_setup.volkswagen_longitudinal);
 
     uint32_t accel_pedal_value = (GET_BYTES_LE(msg, 1, 2) >> 4) & 0x1FFU;
     safety.gas_pressed = accel_pedal_value > 0U;
   }
 
   if (msg_matches(msg, MSG_GRA_ACC_01, 0U)) {
+    // If using openpilot longitudinal, enter controls on falling edge of Set or Resume with main switch on
     // Signal: GRA_ACC_01.GRA_Tip_Setzen
     // Signal: GRA_ACC_01.GRA_Tip_Wiederaufnahme
-    volkswagen_set_resume_check(GET_BIT(msg, 16U), GET_BIT(msg, 19U));
+    if (safety_setup.volkswagen_longitudinal) {
+      volkswagen_set_resume_check(GET_BIT(msg, 16U), GET_BIT(msg, 19U));
+    }
 
     // Always exit controls on rising edge of Cancel
     if (GET_BIT(msg, 13U)) {
@@ -165,6 +259,11 @@ static void volkswagen_meb_rx_hook(const CANPacket_t *msg) {
 
   if (msg_matches(msg, MSG_MOTOR_14, 0U)) {
     safety.brake_pressed = GET_BIT(msg, 28U);
+  }
+
+  // Signal: AWV_03 bit 65, stock AEB is intervening
+  if (msg_matches(msg, MSG_AWV_03, 2U) && safety_setup.volkswagen_longitudinal) {
+    safety.volkswagen_stock_aeb = GET_BIT(msg, 65U);
   }
 }
 
@@ -185,6 +284,12 @@ static bool volkswagen_meb_tx_hook(const CANPacket_t *msg) {
     // MEB inactive accel is 3.01, but we also need to send 0.0 for gas override
     bool accel_override = safety.controls_allowed && (desired_accel == 0);
     if (!accel_override && longitudinal_accel_checks(desired_accel, VOLKSWAGEN_MEB_LONG_LIMITS)) {
+      tx = false;
+    }
+
+    // Don't request acceleration while the stock AEB is intervening. The car controller already sends
+    // the inactive accel when it sees AEB, this catches the frames in between.
+    if (safety.volkswagen_stock_aeb && (desired_accel != VOLKSWAGEN_MEB_LONG_LIMITS.inactive_accel)) {
       tx = false;
     }
 
@@ -238,6 +343,22 @@ static bool volkswagen_meb_tx_hook(const CANPacket_t *msg) {
     int steer_power = (int)msg->data[2];
 
     if (steer_curvature_cmd_checks(desired_curvature_raw, steer_power, steer_req, VOLKSWAGEN_MEB_STEERING_LIMITS)) {
+      tx = false;
+    }
+  }
+
+  // Only the cancel button may be sent while controls are off, to avoid unintended engagements
+  // Signal: GRA_ACC_01.GRA_Tip_Setzen
+  // Signal: GRA_ACC_01.GRA_Tip_Wiederaufnahme
+  if ((msg->addr == MSG_GRA_ACC_01) && !safety.controls_allowed) {
+    if (GET_BIT(msg, 16U) || GET_BIT(msg, 19U)) {
+      tx = false;
+    }
+  }
+
+  // UDS: only tester present ("\x02\x3E\x80\x00\x00\x00\x00\x00") is allowed on the diagnostics address
+  if (msg->addr == MSG_DIAGNOSTIC) {
+    if ((GET_BYTES_LE(msg, 0, 4) != 0x00803E02U) || (GET_BYTES_LE(msg, 4, 4) != 0x0U)) {
       tx = false;
     }
   }

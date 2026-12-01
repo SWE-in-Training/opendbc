@@ -31,6 +31,7 @@
 //#define SAFETY_FAW 26U  // deprecated
 #define SAFETY_BODY 27U
 #define SAFETY_HYUNDAI_CANFD 28U
+#define SAFETY_VOLKSWAGEN_MQBEVO 29U
 #define SAFETY_RIVIAN 33U
 #define SAFETY_VOLKSWAGEN_MEB 34U
 
@@ -352,6 +353,7 @@ typedef struct {
   bool volkswagen_resume_button_prev;
   bool volkswagen_brake_pedal_switch;
   bool volkswagen_brake_pressure_detected;
+  bool volkswagen_stock_aeb;  // stock radar AEB is intervening, see volkswagen_meb.h
 
   // sunnypilot
   int gas_interceptor_prev;
@@ -415,6 +417,7 @@ typedef struct {
 
   bool volkswagen_longitudinal;
   bool volkswagen_meb_alt_crc;
+  bool volkswagen_disable_radar;  // openpilot replaces the radar on MEB, see volkswagen_meb.h
 
   // sunnypilot
   uint16_t current_safety_param_sp;
